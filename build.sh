@@ -54,7 +54,7 @@ mkdir -p build
 cp dist/main.js          build/
 
 # Styles CSS
-cp dist/styles.css       build/
+cp dist/style.css        build/styles.css
 
 # Manifest (из репозитория, не из dist)
 cp manifest.json         build/

@@ -11,9 +11,29 @@ export default defineConfig({
     outDir: 'dist',
     assetsDir: 'assets',
     emptyOutDir: true,
-    target: 'es2015'
+    target: 'es2015',
+    rollupOptions: {
+      input: path.resolve(__dirname, 'main.ts'),
+      output: {
+        entryFileNames: '[name].js',
+        chunkFileNames: 'chunks/[name].js',
+        assetFileNames: (assetInfo) => {
+          if (assetInfo.name && assetInfo.name.endsWith('.css')) {
+            return '[name][extname]'
+          }
+          return 'assets/[name][extname]'
+        }
+      },
+      external: ['obsidian']
+    },
+    cssCodeSplit: false,
+    lib: {
+      entry: path.resolve(__dirname, 'main.ts'),
+      formats: ['es']
+    }
   },
-  server: {
-    port: 5173
+  plugins: [],
+  define: {
+    'process.env.NODE_ENV': '"production"'
   }
 })

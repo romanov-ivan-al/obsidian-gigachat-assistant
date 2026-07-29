@@ -1,53 +1,62 @@
-import { Plugin } from 'obsidian'
-
-import { GigaChatModal } from './ui/Modal'
-import { GigaChatSettings, PLUGIN_SETTINGS } from './settings/Settings'
-import { GigaChatAPI } from './api/Client'
+import { Plugin, App } from 'obsidian'
+import { GigaChatAPI } from './src/api/Client'
+import { DEFAULT_SETTINGS } from './src/api/Types'
+import './styles.css'
+import { GigaChatModal } from './src/ui/Modal'
+import { GigaChatSettingsPanel } from './src/settings/Settings'
+import type { GigaChatSettings } from './src/api/Types'
 
 export default class GigaChatPlugin extends Plugin {
-  settings: any = PLUGIN_SETTINGS
+  declare settings: GigaChatSettings & { apiKey: string }
 
   async onload() {
     await this.loadSettings()
 
+    // Создаем API клиент
+    const api = new GigaChatAPI(this.settings)
+
+    // Иконка на панели
     this.addRibbonIcon('sparkles', 'GigaChat AI', () => {
-      new GigaChatModal(this).open()
+      new GigaChatModal(this.app, api).open()
     })
 
+    // Команда: открыть модальное окно
     this.addCommand({
       id: 'open-gigachat-modal',
       name: 'Open GigaChat Assistant',
       callback: () => {
-        new GigaChatModal(this).open()
+        new GigaChatModal(this.app, api).open()
       }
     })
 
+    // Команда: редактировать выделенный текст
     this.addCommand({
       id: 'edit-selection-with-gigachat',
       name: 'Edit selected text with GigaChat',
       editorCallback: (editor) => {
         const selection = editor.getSelection()
         if (selection) {
-          new GigaChatModal(this, selection).open()
+          new GigaChatModal(this.app, api, { selection }).open()
         }
       }
     })
 
-    this.registerDomEvent(document, 'click', (evt: MouseEvent) => {
-      if (evt.target && (evt.target as HTMLElement).classList.contains('gigachat-settings-btn')) {
-        new GigaChatSettings(this).open()
+    // Команда: открыть настройки
+    this.addCommand({
+      id: 'open-gigachat-settings',
+      name: 'Open GigaChat Settings',
+      callback: () => {
+        new GigaChatSettingsPanel(this.app, this as any).open()
       }
     })
-
-    this.api = new GigaChatAPI(this)
-
-    await this.saveSettings()
   }
 
   async loadSettings() {
+    const saved = await this.loadData()
     this.settings = {
-      ...PLUGIN_SETTINGS,
-      ...(await this.loadData())
+      ...DEFAULT_SETTINGS,
+      apiKey: '',
+      ...(saved || {})
     }
   }
 

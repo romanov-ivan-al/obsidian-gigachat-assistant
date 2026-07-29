@@ -1,1 +1,1 @@
-export { GigaChatSettingsTab } from './Settings';
+export { GigaChatSettingsPanel } from './Settings'

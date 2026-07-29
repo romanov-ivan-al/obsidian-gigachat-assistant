@@ -1,204 +1,152 @@
-import { Modal, Setting, TextAreaInput, SettingTab } from 'obsidian';
-import { GigaChatClient } from '../api/Client';
-import { GigaChatSettings } from '../api/Types';
+import { Modal, App, Setting, TextAreaComponent, DropdownComponent, ButtonComponent } from 'obsidian'
+import { GigaChatAPI } from '../api/Client'
+import { DEFAULT_SETTINGS } from '../api/Types'
 
-export interface GigaChatModalOptions {
-	onSubmit: (prompt: string) => Promise<void>;
-	onCancel?: () => void;
-	defaultPrompt?: string;
-	placeholder?: string;
-	title?: string;
-	showSystemPrompt?: boolean;
+export interface ModalOptions {
+  selection?: string
+  defaultPrompt?: string
 }
 
 export class GigaChatModal extends Modal {
-	private client: GigaChatClient | null = null;
-	private options: GigaChatModalOptions;
-	private promptInput: TextAreaInput;
-	private systemPromptInput: TextAreaInput | null = null;
-	private resultOutput: TextAreaInput | null = null;
-	private isProcessing: boolean = false;
-	private modelSelect: HTMLSelectElement | null = null;
-	private temperatureInput: HTMLInputElement | null = null;
+  private api: GigaChatAPI | null
+  private options: ModalOptions
+  private promptInput: TextAreaComponent | null = null
+  private resultEl: HTMLDivElement | null = null
+  private isProcessing = false
 
-	constructor(
-		app: App,
-		client: GigaChatClient | null,
-		options: GigaChatModalOptions
-	) {
-		super(app);
-		this.client = client;
-		this.options = options;
-	}
+  constructor(app: App, api: GigaChatAPI | null, options: ModalOptions = {}) {
+    super(app)
+    this.api = api
+    this.options = options
+  }
 
-	onOpen() {
-		const { contentEl, titleEl } = this;
+  onOpen() {
+    const { contentEl } = this
 
-		contentEl.empty();
+    this.setTitle('GigaChat Assistant')
 
-		titleEl.setText(this.options.title || 'GigaChat Assistant');
+    // Prompt section
+    new Setting(contentEl)
+      .setName('Prompt')
+      .addTextArea(textArea => {
+        this.promptInput = textArea
+        textArea
+          .setPlaceholder('Enter your prompt here...')
+          .onChange(() => {})
+        textArea.inputEl.rows = 5
+        textArea.inputEl.style.width = '100%'
+      })
 
-		const mainContainer = contentEl.createDiv({
-			classes: ['gigachat-modal-content', 'modal-content-padded'],
-		});
+    // Model dropdown
+    new Setting(contentEl)
+      .setName('Model')
+      .addDropdown(dropdown => {
+        const models = ['gpt-4o', 'gpt-4', 'gpt-3.5-turbo', 'claude-3-opus', 'claude-3-sonnet']
+        models.forEach(model => {
+          dropdown.addOption(model, model)
+        })
+        dropdown.setValue(DEFAULT_SETTINGS.model)
+        dropdown.onChange(() => {})
+      })
 
-		if (this.client) {
-			const settingsContainer = mainContainer.createDiv({
-				classes: ['gigachat-settings-row'],
-			});
+    // Result section
+    this.resultEl = contentEl.createDiv({ cls: 'gigachat-result' })
 
-			new Setting(settingsContainer)
-				.setName('Model')
-				.setDesc('Select the AI model to use')
-				.addDropdown((dropdown) => {
-					dropdown
-						.addOption('gpt-4o', 'GPT-4 Omni')
-						.addOption('gpt-4o-mini', 'GPT-4 Omni Mini')
-						.addOption('gpt-4', 'GPT-4')
-						.addOption('gpt-3.5-turbo', 'GPT-3.5 Turbo')
-						.setValue(this.client['settings'].model || 'gpt-4o')
-						.onChange((value) => {
-							this.modelSelect = dropdown.getValue() as string;
-						});
-				});
+    // Buttons
+    new Setting(contentEl)
+      .addButton(btn => btn.setButtonText('Generate').setCta().onClick(() => this.handleGenerate()))
+      .addButton(btn => btn.setButtonText('Copy').onClick(() => this.handleCopy()))
+      .addButton(btn => btn.setButtonText('Apply').onClick(() => this.handleApply()))
+      .addButton(btn => btn.setButtonText('Clear').onClick(() => this.handleClear()))
 
-			new Setting(settingsContainer)
-				.setName('Temperature')
-				.setDesc('Controls randomness (0.0 - 2.0)')
-				.addSlider((slider) => {
-					slider
-						.setLimits(0, 2, 0.1)
-						.setValue(this.client['settings'].temperature || 0.7)
-						.onChange((value) => {
-							this.temperatureInput = String(value);
-						});
-				});
-		}
+    // Pre-fill prompt if there's a selection
+    if (this.options.defaultPrompt) {
+      this.promptInput?.setValue(this.options.defaultPrompt)
+    } else if (this.options.selection) {
+      this.promptInput?.setValue(`Please edit the following text:\n\n${this.options.selection}`)
+    }
+  }
 
-		new Setting(mainContainer)
-			.setName('Prompt')
-			.setDesc(this.options.placeholder || 'Enter your prompt here...')
-			.addTextArea((text) => {
-				this.promptInput = text;
-				text
-					.setPlaceholder(this.options.placeholder || 'Describe what you want to generate...')
-					.setValue(this.options.defaultPrompt || '')
-					.onChange((value) => {
-						this.promptInput.setValue(value);
-					});
-				text.inputEl.setAttr('rows', 6);
-				text.inputEl.setAttr('placeholder', this.options.placeholder || 'Describe what you want to generate...');
-			});
+  private async handleGenerate() {
+    if (this.isProcessing || !this.api) return
 
-		if (this.options.showSystemPrompt) {
-			new Setting(mainContainer)
-				.setName('System Prompt')
-				.setDesc('Optional system prompt to guide the AI behavior')
-				.addTextArea((text) => {
-					this.systemPromptInput = text;
-					text
-						.setPlaceholder('Enter system prompt (optional)...')
-						.onChange((value) => {
-							this.systemPromptInput = text;
-						});
-					text.inputEl.setAttr('rows', 3);
-				});
-		}
+    const prompt = this.promptInput?.getValue()
+    if (!prompt?.trim()) {
+      this.showResult('Please enter a prompt', 'error')
+      return
+    }
 
-		if (this.client) {
-			const resultContainer = mainContainer.createDiv({
-				classes: ['gigachat-result-container'],
-			});
+    this.isProcessing = true
+    this.showResult('Processing...', 'loading')
 
-			new Setting(resultContainer).setName('Result');
+    try {
+      const result = await this.api.completePrompt(prompt)
+      this.showResult(result, 'success')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      this.showResult(`Error: ${message}`, 'error')
+    } finally {
+      this.isProcessing = false
+    }
+  }
 
-			this.resultOutput = new TextAreaInput(resultContainer);
-			this.resultOutput
-				.setPlaceholder('Result will appear here...')
-				.setDisabled(true);
-			this.resultOutput.inputEl.setAttr('rows', 8);
-			this.resultOutput.inputEl.setAttr('readonly', 'readonly');
-			this.resultOutput.inputEl.addClass('gigachat-result-output');
-		}
+  private handleCopy() {
+    const text = this.resultEl?.textContent || ''
+    if (text) {
+      navigator.clipboard.writeText(text)
+      this.showResult('Copied to clipboard!', 'success')
+    }
+  }
 
-		const buttonContainer = mainContainer.createDiv({
-			classes: ['gigachat-button-row'],
-		});
+  private async handleApply() {
+    const text = this.resultEl?.textContent || ''
+    if (!text) return
 
-		const submitBtn = buttonContainer.createButton({
-			text: this.client ? 'Generate' : 'Submit',
-			variant: 'primary',
-		});
+    const activeLeaf = this.app.workspace.activeLeaf
+    if (!activeLeaf || !('editor' in activeLeaf.view)) {
+      this.showResult('No active editor found', 'error')
+      return
+    }
 
-		submitBtn.addEventListener('click', () => this.submitPrompt());
+    const editor = (activeLeaf.view as any).editor
+    
+    try {
+      if (this.options.selection) {
+        editor.replaceSelection(text)
+      } else {
+        editor.replaceRange(text, editor.getCursor())
+      }
+      this.close()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to apply'
+      this.showResult(message, 'error')
+    }
+  }
 
-		const cancelBtn = buttonContainer.createButton({
-			text: 'Cancel',
-		});
+  private handleClear() {
+    this.promptInput?.setValue('')
+    if (this.resultEl) {
+      this.resultEl.textContent = ''
+      this.resultEl.removeClass('success error loading')
+    }
+  }
 
-		cancelBtn.addEventListener('click', () => {
-			if (this.options.onCancel) {
-				this.options.onCancel();
-			}
-			this.close();
-		});
+  private showResult(text: string, type: 'success' | 'error' | 'loading') {
+    if (!this.resultEl) return
 
-		submitBtn.focus();
-	}
+    this.resultEl.textContent = ''
+    this.resultEl.removeClass('success error loading')
+    this.resultEl.addClass(type)
 
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
-	}
+    if (type === 'loading') {
+      this.resultEl.createEl('span', { text })
+    } else {
+      this.resultEl.createEl('div', { text })
+    }
+  }
 
-	private async submitPrompt() {
-		if (this.isProcessing) return;
-
-		const prompt = this.promptInput.getValue();
-		if (!prompt.trim()) {
-			new Setting(this.contentEl)
-				.setName('Error')
-				.setDesc('Please enter a prompt');
-			return;
-		}
-
-		if (!this.client) {
-			if (this.options.onSubmit) {
-				await this.options.onSubmit(prompt);
-			}
-			this.close();
-			return;
-		}
-
-		this.isProcessing = true;
-		submitBtn.disabled = true;
-		submitBtn.setText('Processing...');
-
-		try {
-			let result: string;
-
-			if (this.options.showSystemPrompt && this.systemPromptInput) {
-				result = await this.client.processPrompt(prompt, this.systemPromptInput.getValue());
-			} else {
-				result = await this.client.processPrompt(prompt);
-			}
-
-			if (this.resultOutput) {
-				this.resultOutput.setValue(result);
-				this.resultOutput.setDisabled(false);
-			}
-		} catch (error) {
-			const errorMessage = error instanceof Error ? error.message : 'An error occurred';
-			if (this.resultOutput) {
-				this.resultOutput.setValue(`Error: ${errorMessage}`);
-			}
-			new Setting(this.contentEl)
-				.setName('Error')
-				.setDesc(errorMessage);
-		} finally {
-			this.isProcessing = false;
-			submitBtn.disabled = false;
-			submitBtn.setText('Generate');
-		}
-	}
+  onClose() {
+    const { contentEl } = this
+    contentEl.empty()
+  }
 }

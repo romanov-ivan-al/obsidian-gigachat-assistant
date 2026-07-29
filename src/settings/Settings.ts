@@ -1,110 +1,133 @@
-import { Setting, PluginSettingTab } from 'obsidian';
-import { GigaChatPlugin } from '../index';
-import { GigaChatSettings, DEFAULT_SETTINGS } from '../api/Types';
+import { Modal, App, Setting, TextComponent, SliderComponent, TextAreaComponent } from 'obsidian'
+import { GigaChatAPI } from '../api/Client'
+import { DEFAULT_SETTINGS } from '../api/Types'
 
-export class GigaChatSettingsTab extends PluginSettingTab {
-	private plugin: GigaChatPlugin;
-	private settings: GigaChatSettings;
+export interface PluginLike {
+  settings: any
+  saveSettings(): Promise<void>
+  app: App
+  api: GigaChatAPI | null
+}
 
-	constructor(app: App, plugin: GigaChatPlugin) {
-		super(app, plugin);
-		this.plugin = plugin;
-		this.settings = plugin.settings;
-	}
+export class GigaChatSettingsPanel extends Modal {
+  private plugin: PluginLike
+  private apiKeyInput: TextComponent | null = null
+  private modelInput: TextComponent | null = null
+  private tempSlider: SliderComponent | null = null
+  private maxTokensInput: TextComponent | null = null
+  private systemPromptInput: TextAreaComponent | null = null
 
-	display(): void {
-		const { containerEl } = this;
-		containerEl.empty();
+  constructor(app: App, plugin: PluginLike) {
+    super(app)
+    this.plugin = plugin
+    this.setTitle('GigaChat Settings')
+  }
 
-		new Setting(containerEl)
-			.setName('API Key')
-			.setDesc('Enter your GigaChat API key')
-			.addText((text) =>
-				text
-					.setPlaceholder('Enter your API key')
-					.setValue(this.settings.apiKey)
-					.onChange(async (value) => {
-						this.settings.apiKey = value;
-						await this.plugin.saveSettings();
-					})
-			);
+  onOpen() {
+    const { contentEl } = this
 
-		new Setting(containerEl)
-			.setName('Model')
-			.setDesc('Select the AI model to use')
-			.addDropdown((dropdown) => {
-				dropdown
-					.addOption('gpt-4o', 'GPT-4 Omni')
-					.addOption('gpt-4o-mini', 'GPT-4 Omni Mini')
-					.addOption('gpt-4', 'GPT-4')
-					.addOption('gpt-3.5-turbo', 'GPT-3.5 Turbo')
-					.setValue(this.settings.model || DEFAULT_SETTINGS.model)
-					.onChange(async (value) => {
-						this.settings.model = value;
-						await this.plugin.saveSettings();
-					});
-			});
+    // API Key
+    new Setting(contentEl)
+      .setName('API Key')
+      .setDesc('Enter your GigaChat API key (Client ID or Token)')
+      .addText(text => {
+        this.apiKeyInput = text
+        text
+          .setPlaceholder('Enter API key...')
+          .setValue(this.plugin.settings.apiKey || '')
+          .onChange(async (value) => {
+            this.plugin.settings.apiKey = value
+            await this.plugin.saveSettings()
+          })
+      })
 
-		new Setting(containerEl)
-			.setName('Temperature')
-			.setDesc('Controls randomness (0.0 - 2.0). Higher values make output more random.')
-			.addSlider((slider) => {
-				slider
-					.setLimits(0, 2, 0.1)
-					.setValue(this.settings.temperature)
-					.onChange(async (value) => {
-						this.settings.temperature = value;
-						await this.plugin.saveSettings();
-					});
-			});
+    // Model
+    new Setting(contentEl)
+      .setName('Model')
+      .setDesc('AI model to use for requests')
+      .addText(text => {
+        this.modelInput = text
+        text
+          .setPlaceholder('gpt-4o')
+          .setValue(this.plugin.settings.model || DEFAULT_SETTINGS.model)
+          .onChange(async (value) => {
+            this.plugin.settings.model = value
+            await this.plugin.saveSettings()
+          })
+      })
 
-		new Setting(containerEl)
-			.setName('Max Tokens')
-			.setDesc('Maximum number of tokens in the response')
-			.addText((text) =>
-				text
-					.setPlaceholder('2000')
-					.setValue(String(this.settings.maxTokens))
-					.onChange(async (value) => {
-						const parsedValue = parseInt(value, 10);
-						if (!isNaN(parsedValue) && parsedValue > 0) {
-							this.settings.maxTokens = parsedValue;
-							await this.plugin.saveSettings();
-						}
-					})
-			);
+    // Temperature
+    new Setting(contentEl)
+      .setName('Temperature')
+      .setDesc('Controls randomness (0.0 = deterministic, 1.0 = creative)')
+      .addSlider(slider => {
+        this.tempSlider = slider
+        slider
+          .setLimits(0, 1, 0.1)
+          .setValue(this.plugin.settings.temperature || DEFAULT_SETTINGS.temperature)
+          .setDynamicTooltip()
+          .onChange(async (value) => {
+            this.plugin.settings.temperature = value
+            await this.plugin.saveSettings()
+          })
+      })
 
-		new Setting(containerEl)
-			.setName('Endpoint')
-			.setDesc('GigaChat API endpoint URL')
-			.addText((text) =>
-				text
-					.setPlaceholder(DEFAULT_SETTINGS.endpoint)
-					.setValue(this.settings.endpoint)
-					.onChange(async (value) => {
-						this.settings.endpoint = value;
-						await this.plugin.saveSettings();
-					})
-			);
+    // Max Tokens
+    new Setting(contentEl)
+      .setName('Max Tokens')
+      .setDesc('Maximum number of tokens in response')
+      .addText(text => {
+        this.maxTokensInput = text
+        text
+          .setPlaceholder('2000')
+          .setValue((this.plugin.settings.maxTokens || DEFAULT_SETTINGS.maxTokens).toString())
+          .onChange(async (value) => {
+            const num = parseInt(value)
+            if (!isNaN(num) && num > 0) {
+              this.plugin.settings.maxTokens = num
+              await this.plugin.saveSettings()
+            }
+          })
+      })
 
-		new Setting(containerEl)
-			.setName('Timeout')
-			.setDesc('Request timeout in milliseconds')
-			.addText((text) =>
-				text
-					.setPlaceholder('30000')
-					.setValue(String(this.settings.timeout))
-					.onChange(async (value) => {
-						const parsedValue = parseInt(value, 10);
-						if (!isNaN(parsedValue) && parsedValue > 0) {
-							this.settings.timeout = parsedValue;
-							await this.plugin.saveSettings();
-						}
-					})
-			);
+    // System Prompt
+    new Setting(contentEl)
+      .setName('System Prompt')
+      .setDesc('Default system prompt for all requests')
+      .addTextArea(textArea => {
+        this.systemPromptInput = textArea
+        textArea
+          .setPlaceholder('You are a helpful AI assistant...')
+          .setValue(this.plugin.settings.systemPrompt || '')
+          .onChange(async (value) => {
+            this.plugin.settings.systemPrompt = value
+            await this.plugin.saveSettings()
+          })
+      })
 
-		new Setting(containerEl)
-			.setName('About')
-			.setDesc('GigaChat Assistant Plugin v1.0.0');
-	}
+    // Save button
+    new Setting(contentEl)
+      .addButton(btn => {
+        btn
+          .setButtonText('Save & Reload')
+          .setCta()
+          .onClick(async () => {
+            await this.plugin.saveSettings()
+            new Setting(contentEl).addToggle(t => {
+              t.setValue(true)
+              t.onChange(() => this.close())
+            })
+          })
+      })
+      .addButton(btn => {
+        btn
+          .setButtonText('Cancel')
+          .onClick(() => this.close())
+      })
+  }
+
+  onClose() {
+    const { contentEl } = this
+    contentEl.empty()
+  }
 }

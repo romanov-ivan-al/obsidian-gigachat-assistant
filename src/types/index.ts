@@ -1,1 +1,1 @@
-export type { GigaChatSettings, GigaChatRequest, GigaChatResponse } from './Types';
+export type { GigaChatSettings, GigaChatRequest, GigaChatResponse } from '../api/Types'
