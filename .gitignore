@@ -1,0 +1,14 @@
+# Зависимости (не нужны в репозитории)
+node_modules/
+
+# Собранные файлы (создаются при build)
+dist/
+build/
+
+# Настройки Obsidian плагина (содержат API ключ!)
+.obsidian/plugins/obsidian-gigachat/data.json
+
+# Локальные файлы
+*.log
+.DS_Store
+Thumbs.db

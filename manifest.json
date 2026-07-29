@@ -1,0 +1,10 @@
+{
+  "id": "obsidian-gigachat",
+  "name": "GigaChat Assistant",
+  "version": "1.0.0",
+  "minAppVersion": "1.0.0",
+  "description": "Integration with GigaChat API for AI-powered note editing",
+  "author": "godardje",
+  "authorUrl": "https://github.com/romanov-ivan-al",
+  "isDesktopOnly": false
+}

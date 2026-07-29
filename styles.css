@@ -1,0 +1,162 @@
+/* GigaChat Assistant Styles */
+
+.gigachat-modal {
+  min-width: 500px;
+  max-width: 800px;
+}
+
+.gigachat-input-container {
+  margin-bottom: 1rem;
+}
+
+.gigachat-input {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-family: var(--font-code);
+  font-size: 0.85rem;
+}
+
+.gigachat-input::placeholder {
+  color: var(--text-faint);
+}
+
+.gigachat-model-select {
+  margin-bottom: 1rem;
+}
+
+.gigachat-model-select select {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.gigachat-result-container {
+  margin-bottom: 1rem;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 0.75rem;
+  background: var(--background-secondary);
+  border-radius: 4px;
+  font-family: var(--font-code);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+}
+
+.gigachat-result-container.error {
+  color: var(--text-error);
+  border: 1px solid var(--text-error);
+}
+
+.gigachat-result-container.success {
+  color: var(--text-normal);
+}
+
+.gigachat-button-group {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.gigachat-btn {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+}
+
+.gigachat-btn-primary {
+  background: var(--interactive-accent);
+  color: var(--text-muted);
+}
+
+.gigachat-btn-primary:hover {
+  background: var(--interactive-hover);
+}
+
+.gigachat-btn-secondary {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.gigachat-btn-secondary:hover {
+  background: var(--background-modifier-active);
+}
+
+.gigachat-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gigachat-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  color: var(--text-faint);
+}
+
+.gigachat-loading-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--text-faint);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: gigachat-spin 0.8s linear infinite;
+}
+
+@keyframes gigachat-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gigachat-settings-field {
+  margin-bottom: 1rem;
+}
+
+.gigachat-settings-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.gigachat-settings-input {
+  width: 100%;
+  max-width: 400px;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.gigachat-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.gigachat-status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.gigachat-status-indicator.connected {
+  background: var(--text-success);
+}
+
+.gigachat-status-indicator.disconnected {
+  background: var(--text-error);
+}

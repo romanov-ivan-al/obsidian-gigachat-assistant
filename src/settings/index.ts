@@ -1,0 +1,1 @@
+export { GigaChatSettingsTab } from './Settings';
