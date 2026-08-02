@@ -25,21 +25,25 @@ export interface GigaChatResponse {
 }
 
 export interface GigaChatSettings {
-  apiKey: string
+  credentials: string       // Authorization key из developers.sber.ru (один ключ)
   model: string
   temperature: number
   maxTokens: number
   systemPrompt: string
-  endpoint: string
+  endpoint: string          // Базовый URL API (для чата)
+  authEndpoint: string      // URL для получения токена
+  scope: string             // OAuth2 scope для GigaChat
   timeout: number
 }
 
 export const DEFAULT_SETTINGS: GigaChatSettings = {
-  apiKey: '',
-  model: 'gpt-4o',
+  credentials: '',
+  model: 'GigaChat-3-Ultra',
   temperature: 0.7,
   maxTokens: 2000,
-  systemPrompt: 'You are a helpful AI assistant.',
-  endpoint: 'https://gigachat.devices.sberbank.ru/api/v1',
+  systemPrompt: 'Ты — полезный ИИ-ассистент.',
+  endpoint: 'https://api.giga.chat/v1',
+  authEndpoint: 'https://ngw.devices.sberbank.ru:9443/api/v2/oauth',
+  scope: 'GIGACHAT_API_PERS',
   timeout: 30000
 }

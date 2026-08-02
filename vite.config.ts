@@ -29,7 +29,14 @@ export default defineConfig({
     cssCodeSplit: false,
     lib: {
       entry: path.resolve(__dirname, 'main.ts'),
-      formats: ['es']
+      formats: ['cjs']
+    },
+    // Включаем node: модули в бандл (для Electron/Node.js среды Obsidian)
+    commonjsOptions: {
+      include: [/node:/, /node_modules/]
+    },
+    ssr: {
+      noExternal: ['node:https', 'node:http', 'node:url', 'node-fetch', 'https', 'http']
     }
   },
   plugins: [],

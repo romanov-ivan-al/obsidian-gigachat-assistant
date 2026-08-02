@@ -11,7 +11,8 @@ export interface PluginLike {
 
 export class GigaChatSettingsPanel extends Modal {
   private plugin: PluginLike
-  private apiKeyInput: TextComponent | null = null
+  private credentialsInput: TextComponent | null = null
+  private scopeInput: TextComponent | null = null
   private modelInput: TextComponent | null = null
   private tempSlider: SliderComponent | null = null
   private maxTokensInput: TextComponent | null = null
@@ -26,17 +27,33 @@ export class GigaChatSettingsPanel extends Modal {
   onOpen() {
     const { contentEl } = this
 
-    // API Key
+    // Authorization key (Credentials)
     new Setting(contentEl)
-      .setName('API Key')
-      .setDesc('Enter your GigaChat API key (Client ID or Token)')
+      .setName('Authorization Key')
+      .setDesc('Authorization key из портала developers.sber.ru (одно значение)')
       .addText(text => {
-        this.apiKeyInput = text
+        this.credentialsInput = text
         text
-          .setPlaceholder('Enter API key...')
-          .setValue(this.plugin.settings.apiKey || '')
+          .setPlaceholder('Вставьте Authorization key...')
+          .setValue(this.plugin.settings.credentials || '')
           .onChange(async (value) => {
-            this.plugin.settings.apiKey = value
+            this.plugin.settings.credentials = value
+            await this.plugin.saveSettings()
+          })
+        text.inputEl.type = 'password'
+      })
+
+    // Scope
+    new Setting(contentEl)
+      .setName('OAuth2 Scope')
+      .setDesc('Скоуп (обычно GIGACHAT_API_PERS)')
+      .addText(text => {
+        this.scopeInput = text
+        text
+          .setPlaceholder('GIGACHAT_API_PERS')
+          .setValue(this.plugin.settings.scope || DEFAULT_SETTINGS.scope)
+          .onChange(async (value) => {
+            this.plugin.settings.scope = value
             await this.plugin.saveSettings()
           })
       })
@@ -44,11 +61,11 @@ export class GigaChatSettingsPanel extends Modal {
     // Model
     new Setting(contentEl)
       .setName('Model')
-      .setDesc('AI model to use for requests')
+      .setDesc('Модель GigaChat')
       .addText(text => {
         this.modelInput = text
         text
-          .setPlaceholder('gpt-4o')
+          .setPlaceholder('GigaChat-3-Ultra')
           .setValue(this.plugin.settings.model || DEFAULT_SETTINGS.model)
           .onChange(async (value) => {
             this.plugin.settings.model = value
@@ -59,7 +76,7 @@ export class GigaChatSettingsPanel extends Modal {
     // Temperature
     new Setting(contentEl)
       .setName('Temperature')
-      .setDesc('Controls randomness (0.0 = deterministic, 1.0 = creative)')
+      .setDesc('Случайность (0.0 — точный, 1.0 — креативный)')
       .addSlider(slider => {
         this.tempSlider = slider
         slider
@@ -75,7 +92,7 @@ export class GigaChatSettingsPanel extends Modal {
     // Max Tokens
     new Setting(contentEl)
       .setName('Max Tokens')
-      .setDesc('Maximum number of tokens in response')
+      .setDesc('Максимальное количество токенов в ответе')
       .addText(text => {
         this.maxTokensInput = text
         text
@@ -93,11 +110,11 @@ export class GigaChatSettingsPanel extends Modal {
     // System Prompt
     new Setting(contentEl)
       .setName('System Prompt')
-      .setDesc('Default system prompt for all requests')
+      .setDesc('Системная инструкция')
       .addTextArea(textArea => {
         this.systemPromptInput = textArea
         textArea
-          .setPlaceholder('You are a helpful AI assistant...')
+          .setPlaceholder('Ты — полезный ИИ-ассистент...')
           .setValue(this.plugin.settings.systemPrompt || '')
           .onChange(async (value) => {
             this.plugin.settings.systemPrompt = value
