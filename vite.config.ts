@@ -34,9 +34,6 @@ export default defineConfig({
     // Включаем node: модули в бандл (для Electron/Node.js среды Obsidian)
     commonjsOptions: {
       include: [/node:/, /node_modules/]
-    },
-    ssr: {
-      noExternal: ['node:https', 'node:http', 'node:url', 'node-fetch', 'https', 'http']
     }
   },
   plugins: [],

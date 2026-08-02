@@ -10,19 +10,14 @@ import type { GigaChatSettings } from './src/api/Types'
 function disableTLSVerification() {
   // Метод 1: через electron net module
   try {
-    const { net } = require('electron') as typeof import('electron')
-    net.setUnexpectedTokenHandling?.('ignore')
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { net } = require('electron') as any
     net?.setDefaultCertificateVerifyProc?.((req: any, cb: any) => cb(0))
   } catch { /* net module not available */ }
 
   // Метод 2: через HTTPS Agent
   try {
     const https = require('https') as typeof import('https')
-    const originalAgent = https.globalAgent
     const { Agent } = https
-    // @ts-expect-error — это Electron runtime, типизация не полная
-    https.globalAgent = new Agent({ rejectUnauthorized: false })
     Object.defineProperty(https, 'globalAgent', {
       get() { return new Agent({ rejectUnauthorized: false }) }
     })
@@ -67,6 +62,28 @@ export default class GigaChatPlugin extends Plugin {
         const selection = editor.getSelection()
         if (selection) {
           new GigaChatModal(this.app, this.settings, { selection }, () => this.saveSettings()).open()
+        }
+      }
+    })
+
+    // Команда: редактировать всю активную заметку
+    this.addCommand({
+      id: 'edit-active-note-with-gigachat',
+      name: 'Edit active note with GigaChat',
+      editorCallback: async (editor, view) => {
+        const file = view.file
+        const fullText = editor.getValue()
+        
+        if (file && 'basename' in file) {
+          new GigaChatModal(
+            this.app,
+            this.settings,
+            { 
+              fullText,
+              fileName: (file as any).basename || (file as any).name || 'Note'
+            },
+            () => this.saveSettings()
+          ).open()
         }
       }
     })

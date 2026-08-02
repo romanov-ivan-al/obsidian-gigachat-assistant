@@ -1,6 +1,6 @@
 import { GigaChatSettings, GigaChatRequest, GigaChatResponse, DEFAULT_SETTINGS } from './Types'
 import https from 'https'
-import { URL } from 'url'
+import http from 'http'
 
 // Отключаем проверку сертификатов глобально
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
@@ -36,7 +36,7 @@ export class GigaChatAPI {
         agent
       }
 
-      const req = https.request(requestOptions, (res: https.IncomingMessage) => {
+      const req = https.request(requestOptions, (res: any) => {
         const chunks: Buffer[] = []
         res.on('data', (chunk: Buffer) => chunks.push(chunk))
         res.on('end', () => {
@@ -206,12 +206,5 @@ Provide only the improved text without any additional comments.`
 
   getSettings(): GigaChatSettings {
     return this.settings
-  }
-
-  async updateCredentials(clientId: string, clientSecret: string) {
-    this.settings.clientId = clientId
-    this.settings.clientSecret = clientSecret
-    this.authToken = null
-    this.tokenExpiresAt = 0
   }
 }
